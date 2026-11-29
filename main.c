@@ -14,10 +14,6 @@
 #include "sceneManager.h"
 
 int main(int argc, char *argv[]) {
-    initWorldDiskStorage();
-    initChunkLoaderManager();
-    initChunkMeshingSystem();
-
     initAudio();
 
     glutInit(&argc, argv);
@@ -28,8 +24,8 @@ int main(int argc, char *argv[]) {
     glutCreateWindow("Eldengrove");
     glewInit();
     glutSetCursor(GLUT_CURSOR_NONE);
- 
-    initGraphics();
+
+    requestSceneReset(); // setup the scene
 
     glutReshapeFunc(reshape);
     glutDisplayFunc(drawScene); 

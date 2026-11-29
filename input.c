@@ -578,7 +578,6 @@ void handleUserMovement()
     {
         player.velocity.y = 7.5f;
         player.isOnGround = 0;
-        audioPlay("audio/coin.mp3");
     }
     // }
 

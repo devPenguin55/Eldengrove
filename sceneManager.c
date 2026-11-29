@@ -231,9 +231,11 @@ static void unloadCurrentScene(void) {
 }
 
 static void loadScene(void) {
+    initWorldDiskStorage();
     initChunkLoaderManager();
     initChunkMeshingSystem();
     initGraphics(); 
+    initMountainBellScene();
 }
 
 void drawScene() {

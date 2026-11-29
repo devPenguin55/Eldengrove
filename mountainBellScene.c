@@ -10,12 +10,48 @@
 #include "chunkLoaderManager.h"
 #include "raycast.h"
 #include "entitySystem.h"
+#include "noise.h"
+
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MIN4(a, b, c, d) (MIN(MIN(a, b), MIN(c, d)))
 #define MAX(a, b) ((a) > (b) ? (a) : (b))
 #define MAX4(a, b, c, d) (MAX(MAX(a, b), MAX(c, d)))
 
+Vec3 bellFragments[3];
+
+void initMountainBellScene() {
+    // create the 3 bell piece locations non-deterministically
+    float time = glutGet(GLUT_ELAPSED_TIME) / 1000.0f;
+
+    float centerX = player.position.x;
+    float centerZ = player.position.z;
+
+    float baseRadius = 230.0f;
+    float angleOffset = time * 0.1f;
+
+    bellFragments[0].x = roundf(centerX + cosf(angleOffset) * (baseRadius + perlinNoise(time * 0.15f, 0.0f, 55.0f) * 80.0f));
+    bellFragments[0].z = roundf(centerZ + sinf(angleOffset) * (baseRadius + perlinNoise(time * 0.15f, 0.0f, 55.0f) * 80.0f));
+
+    bellFragments[1].x = roundf(centerX + cosf(angleOffset + 2.0f * M_PI / 3.0f) * (baseRadius + perlinNoise(time * 0.15f, 100.0f, 155.0f) * 80.0f));
+    bellFragments[1].z = roundf(centerZ + sinf(angleOffset + 2.0f * M_PI / 3.0f) * (baseRadius + perlinNoise(time * 0.15f, 100.0f, 155.0f) * 80.0f));
+
+    bellFragments[2].x = roundf(centerX + cosf(angleOffset + 4.0f * M_PI / 3.0f) * (baseRadius + perlinNoise(time * 0.15f, 200.0f, 255.0f) * 80.0f));
+    bellFragments[2].z = roundf(centerZ + sinf(angleOffset + 4.0f * M_PI / 3.0f) * (baseRadius + perlinNoise(time * 0.15f, 200.0f, 255.0f) * 80.0f));
+    
+    // * each bell will be at y=20, but the y component of this bell will say if the bell was collected or not
+    bellFragments[0].y = 1;
+    bellFragments[1].y = 1;
+    bellFragments[2].y = 1;
+    printf("bell is at %f %f\n", bellFragments[0].x, bellFragments[0].z);
+    printf("bell is at %f %f\n", bellFragments[1].x, bellFragments[1].z);
+    printf("bell is at %f %f\n", bellFragments[2].x, bellFragments[2].z);
+}
+
+void renderMap() {
+    // look at all loaded chunks and generate a sampled (like sample of 5x5 grid and average the heights of that) height map
+    // render that and then if the bell is out of the region, just add an arrow pointing to the bell fragment on the edge
+}
 
 
 void mountainBellSceneRender()
@@ -58,6 +94,22 @@ void mountainBellSceneRender()
     loadChunks(playerCoords);
     createWorldLightingDataFromAllChunks();
     uploadLighting();
+
+    // * handle bell rendering
+    Block *bellBlock = blockAtPosition((int)(bellFragments[0].x), 20, (int)(bellFragments[0].z));
+    if (bellBlock != NULL) {
+        printf("one is %d \n", bellBlock->isAir);
+    }
+
+    bellBlock = blockAtPosition((int)(bellFragments[1].x), 20, (int)(bellFragments[1].z));
+    if (bellBlock != NULL) {
+        printf("two is %d \n", bellBlock->isAir);
+    }
+
+    bellBlock = blockAtPosition((int)(bellFragments[2].x), 20, (int)(bellFragments[2].z));
+    if (bellBlock != NULL) {
+        printf("three is %d \n", bellBlock->isAir);
+    }
 
     GLfloat Vertices[8][3] = {
         // front face
@@ -472,8 +524,8 @@ void mountainBellSceneRender()
     glVertex2f(windowWidth / 2 + 15, windowHeight / 2);
     glEnd();
 
-    char text[64];
-    snprintf(text, sizeof(text), "FPS: %.1f, Vertices: %d", fps, worldVertexCount + waterVertexCount);
+    char text[128];
+    snprintf(text, sizeof(text), "FPS: %.1f, Vertices: %d, X: %d, Y: %d, Z: %d", fps, worldVertexCount + waterVertexCount, (int)round(player.position.x), (int)round(player.position.y), (int)round(player.position.z));
 
     glColor3f(1, 1, 1);
     drawText(text, 5, 15);
