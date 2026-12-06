@@ -10,6 +10,7 @@
 #include "player.h"
 #include "worldDiskStorage.h"
 #include "input.h"
+#include "mountainBellScene.h"
 
 ChunkMeshQuads chunkMeshQuads;
 BlockType blockRegistry[100];
@@ -369,7 +370,7 @@ static inline float clamp(float value, float minVal, float maxVal)
     // }
 // }
 
-void createChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int isFirstCreation, int flag, uint64_t key)
+void createMountainBellSceneChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int isFirstCreation, int flag, uint64_t key)
 {
     chunk->chunkStartX = xAdd;
     chunk->chunkStartZ = zAdd;
@@ -403,6 +404,28 @@ void createChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int isFirstCreation, 
     static int heightMap[ChunkWidthX * ChunkLengthZ];
     static int blurTmp[ChunkWidthX * ChunkLengthZ];
 
+    // if chunk has bell in it make it the bell chunk
+    int isBellChunk = 0;
+    for (int i = 0; i < 3; i++) {
+        if (!bellFragments[i].y) {
+            // 1 -> still present
+            // 0 -> collected, do not load again
+            continue;
+        }
+        int bellFragX = (int)(bellFragments[i].x);
+        int bellFragZ = (int)(bellFragments[i].z);
+        if (
+            ((float)((bellFragX >= 0)
+           ? bellFragX / ChunkWidthX
+           : (bellFragX - (ChunkWidthX - 1)) / ChunkWidthX) == xAdd) && 
+           ((float)((bellFragZ >= 0)
+           ? bellFragZ / ChunkLengthZ
+           : (bellFragZ - (ChunkLengthZ - 1)) / ChunkLengthZ) == zAdd)
+        ) {
+            isBellChunk = 1;
+            break;
+        }
+    }
 
     for (int x = 0; x < ChunkWidthX; x++)
     {
@@ -423,6 +446,13 @@ void createChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int isFirstCreation, 
             int h = 34;
             h += (int)(rolling  * 80.0f * plainsMask);
             h += (int)(bigHills * 80.0f * plainsMask);
+            
+            if (isBellChunk) {
+                int prospectiveH = min(x, min(z, min(ChunkWidthX-x, ChunkLengthZ-z))) + 20;
+                if (prospectiveH>22) {
+                    h = prospectiveH; 
+                }
+            }
 
             
 
@@ -634,8 +664,7 @@ void createChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int isFirstCreation, 
             int treeValid = !(fbm2D(worldX / 1.5f, worldZ / 1.5f, 5, 2, 2.0, 5.0) <= 0.25f);
             int flowerValid = fbm2D(worldX / 10.f, worldZ / 10.f, 5, 2, 2.0, 5.0) > 0.37f;
             int shortGrassValid = fbm2D(worldX / 1.2f, worldZ / 10.f, 5, 2, 2.0, 5.0) > 0.30f;
-            int shrubValid = fbm2D(worldX / 6.f, worldZ / 6.f, 4, 2, 2.0, 3.0) > 0.55f;
-
+            
             if (flowerValid && !treeValid && !shortGrassValid)
             {
                 Block *b = &(chunk->blocks[x + ChunkWidthX * z + (ChunkWidthX * ChunkLengthZ) * surfaceY]);
@@ -737,6 +766,11 @@ void createChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int isFirstCreation, 
         }
     }
 }
+
+void createChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int isFirstCreation, int flag, uint64_t key) {
+    createMountainBellSceneChunk(chunk, xAdd, zAdd, isFirstCreation, flag, key);
+}
+
 
 
 void carveOutHoleAtChunkCoord(int x, int y, int z, Chunk *chunk) {

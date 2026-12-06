@@ -31,7 +31,7 @@ int main(int argc, char *argv[]) {
     glutDisplayFunc(drawScene); 
     glutKeyboardFunc(handleKeyDown);
     glutKeyboardUpFunc(handleKeyUp);
-    glutIdleFunc(spinObject);
+    glutIdleFunc(idle);
     glutMouseFunc(handleMouse);
     glutPassiveMotionFunc(handleMovingMouse);
     glutMotionFunc(handleMovingMouse);

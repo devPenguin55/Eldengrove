@@ -235,7 +235,7 @@ extern GLuint animatedModelShader;
 void initGraphics();
 void createWorldLightingDataFromAllChunks();
 void reshape(int width, int height);
-void spinObject();
+void idle();
 void adjustVerticesForQuadData(
     Vertex *v0, 
     Vertex *v1, 

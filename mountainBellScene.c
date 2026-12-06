@@ -27,7 +27,7 @@ void initMountainBellScene() {
     float centerX = player.position.x;
     float centerZ = player.position.z;
 
-    float baseRadius = 230.0f;
+    float baseRadius = 230.0f; // 230.0f
     float angleOffset = time * 0.1f;
 
     bellFragments[0].x = roundf(centerX + cosf(angleOffset) * (baseRadius + perlinNoise(time * 0.15f, 0.0f, 55.0f) * 80.0f));
@@ -39,6 +39,21 @@ void initMountainBellScene() {
     bellFragments[2].x = roundf(centerX + cosf(angleOffset + 4.0f * M_PI / 3.0f) * (baseRadius + perlinNoise(time * 0.15f, 200.0f, 255.0f) * 80.0f));
     bellFragments[2].z = roundf(centerZ + sinf(angleOffset + 4.0f * M_PI / 3.0f) * (baseRadius + perlinNoise(time * 0.15f, 200.0f, 255.0f) * 80.0f));
     
+    for (int i = 0; i < 3; i++) {
+        int chunkX = ((int)bellFragments[i].x >= 0)
+        ? (int)bellFragments[i].x / ChunkWidthX
+        : ((int)bellFragments[i].x - (ChunkWidthX - 1)) / ChunkWidthX;
+
+        int chunkZ = ((int)bellFragments[i].z >= 0)
+        ? (int)bellFragments[i].z / ChunkLengthZ
+        : ((int)bellFragments[i].z - (ChunkLengthZ - 1)) / ChunkLengthZ;
+
+        bellFragments[i].x = (float)(chunkX+(ChunkWidthX/2));
+        bellFragments[i].z = (float)(chunkZ+(ChunkLengthZ/2));
+        bellFragments[i].y = (float)(20+(MIN(ChunkWidthX/2, ChunkLengthZ/2)));
+    }
+
+
     // * each bell will be at y=20, but the y component of this bell will say if the bell was collected or not
     bellFragments[0].y = 1;
     bellFragments[1].y = 1;
@@ -48,9 +63,81 @@ void initMountainBellScene() {
     printf("bell is at %f %f\n", bellFragments[2].x, bellFragments[2].z);
 }
 
+void drawCircle(float centerX, float centerY, float radius, int segments) {
+    glBegin(GL_TRIANGLE_FAN);
+    glVertex2f(centerX, centerY);
+
+    for (int i = 0; i <= segments; i++) {
+        float angle = 2.0f * M_PI * i / segments;
+        glVertex2f(
+            centerX + cosf(angle) * radius,
+            centerY + sinf(angle) * radius
+        );
+    }
+
+    glEnd();
+}
+
+
+
 void renderMap() {
     // look at all loaded chunks and generate a sampled (like sample of 5x5 grid and average the heights of that) height map
-    // render that and then if the bell is out of the region, just add an arrow pointing to the bell fragment on the edge
+    // render that and then if the bell is out of the region, just add an arrow pointing to the bell fragment on the edge        
+    int mapWidth = MIN(100, MIN(glutGet(GLUT_WINDOW_WIDTH)*0.5, glutGet(GLUT_WINDOW_HEIGHT)*0.5));
+    int mapHeight = mapWidth;
+
+    
+    int renderChunksXWidth = (CHUNK_RENDER_RADIUS*2 + 1) * ChunkWidthX;
+    int renderChunksZHeight = (CHUNK_RENDER_RADIUS*2 + 1) * ChunkLengthZ;
+    
+    // compress from the chunk lengths to the width size
+    // printf("%d %d %d %d %d\n", mapWidth, mapHeight, renderChunksXWidth, renderChunksZHeight, mapHeight*mapWidth);
+    int worldHeightMap[mapHeight][mapWidth];
+
+    int addX = 0;
+    int lowestY = ChunkHeightY;
+    int highestY = 0;
+    for (int x = player.position.x - renderChunksXWidth/2; x < player.position.x + renderChunksXWidth/2; x+=2) {
+        int addZ = 0;
+        for (int z = player.position.z - renderChunksZHeight/2; z < player.position.z + renderChunksZHeight/2; z+=2) {
+            int avgYInGrid = 0;
+            int startX = x;
+            int endX = x + 2;
+            int startZ = z;
+            int endZ = z + 2;
+
+            for (int dx = startX; dx < endX; dx++) {
+                for (int dz = startZ; dz < endZ; dz++) {
+                    for (int y = ChunkHeightY-1; y >= 0; y--) {
+                        Block *b = blockAtPosition(dx, y, dz);
+                        if (b == NULL) { continue; }
+                        if (!b->isAir) {
+                            avgYInGrid += y;
+                            if (y < lowestY) { lowestY = y; } 
+                            if (y > highestY) { highestY = y; } 
+                            break;
+                        }
+                    }
+                }
+            }
+            avgYInGrid /= (2*2);
+            
+            worldHeightMap[addZ][addX] = avgYInGrid;
+            addZ++;
+        }
+        addX++;
+    }
+
+    for (int row = 0; row < mapWidth/2; row++) {
+        for (int col = 0; col < mapHeight/2; col++) {
+            float color = (float)(worldHeightMap[row][col] - lowestY) / (float)(highestY - lowestY);
+            // printf("%f ", color);
+            glColor3f(color, color, color);
+            drawCircle(100+col*5, 100+row*5, 5.0f, 32);
+        }
+    }
+
+    glColor3f(1.0f, 1.0f, 1.0f);
 }
 
 
@@ -95,21 +182,21 @@ void mountainBellSceneRender()
     createWorldLightingDataFromAllChunks();
     uploadLighting();
 
-    // * handle bell rendering
-    Block *bellBlock = blockAtPosition((int)(bellFragments[0].x), 20, (int)(bellFragments[0].z));
-    if (bellBlock != NULL) {
-        printf("one is %d \n", bellBlock->isAir);
-    }
+    // TODO -> handle bell rendering 
+    // Block *bellBlock = blockAtPosition((int)(bellFragments[0].x), 20, (int)(bellFragments[0].z));
+    // if (bellBlock != NULL) {
+    //     printf("one is %d \n", bellBlock->isAir);
+    // }
 
-    bellBlock = blockAtPosition((int)(bellFragments[1].x), 20, (int)(bellFragments[1].z));
-    if (bellBlock != NULL) {
-        printf("two is %d \n", bellBlock->isAir);
-    }
+    // bellBlock = blockAtPosition((int)(bellFragments[1].x), 20, (int)(bellFragments[1].z));
+    // if (bellBlock != NULL) {
+    //     printf("two is %d \n", bellBlock->isAir);
+    // }
 
-    bellBlock = blockAtPosition((int)(bellFragments[2].x), 20, (int)(bellFragments[2].z));
-    if (bellBlock != NULL) {
-        printf("three is %d \n", bellBlock->isAir);
-    }
+    // bellBlock = blockAtPosition((int)(bellFragments[2].x), 20, (int)(bellFragments[2].z));
+    // if (bellBlock != NULL) {
+    //     printf("three is %d \n", bellBlock->isAir);
+    // }
 
     GLfloat Vertices[8][3] = {
         // front face
@@ -372,7 +459,7 @@ void mountainBellSceneRender()
     glDisable(GL_CULL_FACE);
 
 
-    glBindVertexArray(waterVAO);
+    glBindVertexArray(waterVAO); 
     // for (int i = 0; i < chunkLoaderManager.renderChunks.amtRenderChunks; i++)
     // {
     //     Chunk *c = chunkLoaderManager.renderChunks.renderChunks[i];
@@ -531,6 +618,8 @@ void mountainBellSceneRender()
     drawText(text, 5, 15);
 
     glColor3f(1.0f, 1.0f, 1.0f);
+
+    renderMap();
 
     ////////////////////////////////////////
 

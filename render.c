@@ -1856,7 +1856,7 @@ void reshape(int width, int height)
     glMatrixMode(GL_MODELVIEW);
 }
 
-void spinObject()
+void idle()
 {
     glutPostRedisplay();
 }
