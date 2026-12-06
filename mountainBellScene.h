@@ -4,6 +4,7 @@
 #include "vectors.h"
 
 void initMountainBellScene();
+void cleanupMountainBellSceneSpecifics();
 void mountainBellSceneRender();
 
 extern Vec3 bellFragments[3];

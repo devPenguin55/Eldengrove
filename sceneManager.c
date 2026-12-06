@@ -226,6 +226,7 @@ static void unloadCurrentScene(void) {
     freeEntities();
     freeModelManager();
     freeRenderResources();
+    cleanupMountainBellSceneSpecifics();
     resetSceneGlobals();
     initWorldDiskStorage();
 }
