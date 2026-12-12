@@ -417,10 +417,10 @@ void createMountainBellSceneChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int 
         if (
             ((float)((bellFragX >= 0)
            ? bellFragX / ChunkWidthX
-           : (bellFragX - (ChunkWidthX - 1)) / ChunkWidthX) == xAdd) && 
+           : (bellFragX - (ChunkWidthX - 1)) / ChunkWidthX) == xAdd/ChunkWidthX) && 
            ((float)((bellFragZ >= 0)
            ? bellFragZ / ChunkLengthZ
-           : (bellFragZ - (ChunkLengthZ - 1)) / ChunkLengthZ) == zAdd)
+           : (bellFragZ - (ChunkLengthZ - 1)) / ChunkLengthZ) == zAdd/ChunkLengthZ)
         ) {
             isBellChunk = 1;
             break;
@@ -682,7 +682,7 @@ void createMountainBellSceneChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int 
             }
 
             if (!treeValid)
-            continue;
+                continue;
 
             int trunkHeight = 10 + (int)(fbm2D(worldX, worldZ, 1, 1, 1, 1) * 5);
 
@@ -765,6 +765,13 @@ void createMountainBellSceneChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int 
             }
         }
     }
+
+    if (isBellChunk) {
+        Block *b = &chunk->blocks[ChunkWidthX/2 + (ChunkLengthZ/2) * ChunkWidthX + (20+ChunkWidthX/2) * ChunkWidthX * ChunkLengthZ];
+        b->isAir = 0;
+        b->blockType = BLOCK_TYPE_ENTITY_PLACED;
+    }
+
 }
 
 void createChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int isFirstCreation, int flag, uint64_t key) {

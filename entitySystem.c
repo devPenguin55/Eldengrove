@@ -670,7 +670,7 @@ void worldEntityUpdate() {
         if (
             ((curEntity->position.x - player.position.x) * (curEntity->position.x - player.position.x) +
             (curEntity->position.y - player.position.y) * (curEntity->position.y - player.position.y) +
-            (curEntity->position.z - player.position.z) * (curEntity->position.z - player.position.z)) > (ENTITY_MAX_SEARCH_DIST * ENTITY_MAX_SEARCH_DIST)
+            (curEntity->position.z - player.position.z) * (curEntity->position.z - player.position.z)) > (ENTITY_MAX_SEARCH_DIST * ENTITY_MAX_SEARCH_DIST*2)
         ) {
             curEntity->isInViewToRender = 0;
             AnimatedModel *model = &modelManager.animatedModels[curEntity->animatedModelIndex];
@@ -717,6 +717,10 @@ void worldEntityUpdate() {
             if (!solidCell(bx, by, bz)) {
                 placeBlockAndRebuild(bx, by, bz, BLOCK_TYPE_ENTITY_PLACED);
             }
+        }
+
+        if ((fabs(curEntity->position.x-player.position.x) + fabs(curEntity->position.z-player.position.z)) > 20.0f && curEntity->position.y < 60.0f) {
+            curEntity->velocity.y += 20.0f;
         }
 
         updateEntityPhysics(curEntity);

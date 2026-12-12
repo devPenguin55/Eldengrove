@@ -6,8 +6,10 @@
 #include "input.h"
 #include "entitySystem.h"
 #include "render.h"
+#include "noise.h"
 
 float totTime = 0.0f;
+float wind[2] = {0.0f, 0.0f};
 
 Chunk *chunkAtPosition(int voxelX, int voxelY, int voxelZ) {
     int playerChunkX = (int)floor(player.position.x / (ChunkWidthX * BlockWidthX));
@@ -292,6 +294,7 @@ int entityCollides(Entity *entity) {
 }
 
 
+
 void updatePlayerPhysics(Player* player)
 {
     if (totTime < 5.0) { totTime += DELTA_TIME; return; }
@@ -306,7 +309,18 @@ void updatePlayerPhysics(Player* player)
     player->isOnGround = 0;
 
     
+    float time = (float)glutGet(GLUT_ELAPSED_TIME) / 1000.0f;
 
+
+    float windMultiplier = 1.0f;    
+    if (player->position.y >= 45) {
+        windMultiplier = 2.0f;
+    }
+    wind[0] = perlinNoise(time * 0.10f, 0.0f, 55.0f) * (((int)time % 5)/5.0f)*6.0f;
+    wind[1] = perlinNoise(time * 0.10f, 100.0f, 155.0f) * (((int)time % 5)/5.0f)*6.0f;
+    player->velocity.x += wind[0] * windMultiplier;
+    player->velocity.z += wind[1] * windMultiplier;
+    
     player->position.x += player->velocity.x * DELTA_TIME;
     player->position.y += 0.01;
     if (playerCollides(player))
@@ -372,7 +386,12 @@ void updateEntityPhysics(Entity *entity)
     
     entity->isOnGround = 0;
 
-    
+    float windMultiplier = 1.0f;    
+    if (entity->position.y >= 45) {
+        windMultiplier = 2.0f;
+    }
+    entity->velocity.x += wind[0] * windMultiplier;
+    entity->velocity.z += wind[1] * windMultiplier;
 
     entity->position.x += entity->velocity.x * DELTA_TIME;
     entity->position.y += 0.01;
@@ -405,7 +424,7 @@ void updateEntityPhysics(Entity *entity)
                 entity->position.y -= 0.001f;
                 if (startY - entity->position.y > 5.0f)
                 {
-                    entity->position.y = startY; // couldn't resolve - bail instead of falling forever
+                    entity->position.y = startY; // couldn't resolve -> bail instead of falling forever
                     break;
                 }
             }

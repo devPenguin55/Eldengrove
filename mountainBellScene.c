@@ -171,6 +171,45 @@ static void getTerrainColor(int height, float *r, float *g, float *b) {
     }
 }
 
+
+void drawMiniBell(float x, float y) {
+    glColor3f(1.0f, 0.78f, 0.28f);
+
+    // Bell body
+    glBegin(GL_TRIANGLE_FAN);
+        glVertex2f(x, y + 3.0f);
+        glVertex2f(x - 5.0f, y + 3.0f);
+        glVertex2f(x - 4.0f, y - 2.0f);
+        glVertex2f(x - 2.0f, y - 5.0f);
+        glVertex2f(x + 2.0f, y - 5.0f);
+        glVertex2f(x + 4.0f, y - 2.0f);
+        glVertex2f(x + 5.0f, y + 3.0f);
+    glEnd();
+
+    // Clapper
+    glColor3f(0.95f, 0.55f, 0.15f);
+    glPointSize(3.0f);
+    glBegin(GL_POINTS);
+        glVertex2f(x, y + 5.0f);
+    glEnd();
+}
+
+void drawBellArrow(float x, float y, float dirX, float dirY) {
+    float perpX = -dirY;
+    float perpY = dirX;
+
+    glColor3f(1.0f, 0.78f, 0.28f);
+
+    glBegin(GL_TRIANGLES);
+        glVertex2f(x + dirX * 7.0f, y + dirY * 7.0f);
+        glVertex2f(x - dirX * 5.0f + perpX * 4.0f,
+                   y - dirY * 5.0f + perpY * 4.0f);
+        glVertex2f(x - dirX * 5.0f - perpX * 4.0f,
+                   y - dirY * 5.0f - perpY * 4.0f);
+    glEnd();
+}
+
+
 void renderMap() {
     int windowWidth = glutGet(GLUT_WINDOW_WIDTH);
     int windowHeight = glutGet(GLUT_WINDOW_HEIGHT);
@@ -258,6 +297,63 @@ void renderMap() {
     }
 
     glLineWidth(1.0f);
+
+
+    float startWorldX = (int)player.position.x - CHUNK_RENDER_RADIUS * ChunkWidthX;
+    float startWorldZ = (int)player.position.z - CHUNK_RENDER_RADIUS * ChunkLengthZ;
+
+    float worldWidth = CHUNK_RENDER_RADIUS * 2.0f * ChunkWidthX;
+    float worldDepth = CHUNK_RENDER_RADIUS * 2.0f * ChunkLengthZ;
+
+    for (int i = 0; i < 3; i++) {
+        // Assuming y = 1 means the fragment is active.
+        if (bellFragments[i].y <= 0)
+            continue;
+
+        // Convert world coordinates into minimap coordinates.
+        float normalizedX = (bellFragments[i].x - startWorldX) / worldWidth;
+        float normalizedZ = (bellFragments[i].z - startWorldZ) / worldDepth;
+
+        float bellX = mapX + normalizedX * mapSize;
+        float bellY = mapY + (1.0f - normalizedZ) * mapSize;
+
+        // Inside the minimap
+        if (normalizedX >= 0.0f && normalizedX <= 1.0f &&
+            normalizedZ >= 0.0f && normalizedZ <= 1.0f) {
+
+            drawMiniBell(bellX, bellY);
+        }
+        else {
+            // Direction toward the bell, relative to map center.
+            float dirX = bellX - centerX;
+            float dirY = bellY - centerY;
+
+            float dirLength = sqrtf(dirX * dirX + dirY * dirY);
+
+            if (dirLength < 0.0001f)
+                continue;
+
+            dirX /= dirLength;
+            dirY /= dirLength;
+
+            // Find intersection with minimap boundary.
+            float halfSize = mapSize * 0.5f - 12.0f;
+
+            float scaleX = fabsf(dirX) > 0.0001f
+                ? halfSize / fabsf(dirX) : 1e9f;
+
+            float scaleY = fabsf(dirY) > 0.0001f
+                ? halfSize / fabsf(dirY) : 1e9f;
+
+            float scale = fminf(scaleX, scaleY);
+
+            float arrowX = centerX + dirX * scale;
+            float arrowY = centerY + dirY * scale;
+
+            drawBellArrow(arrowX, arrowY, dirX, dirY);
+        }
+    }
+
 }
 
 
@@ -304,21 +400,8 @@ void mountainBellSceneRender()
     createWorldLightingDataFromAllChunks();
     uploadLighting();
 
-    // TODO -> handle bell rendering 
-    // Block *bellBlock = blockAtPosition((int)(bellFragments[0].x), 20, (int)(bellFragments[0].z));
-    // if (bellBlock != NULL) {
-    //     printf("one is %d \n", bellBlock->isAir);
-    // }
 
-    // bellBlock = blockAtPosition((int)(bellFragments[1].x), 20, (int)(bellFragments[1].z));
-    // if (bellBlock != NULL) {
-    //     printf("two is %d \n", bellBlock->isAir);
-    // }
-
-    // bellBlock = blockAtPosition((int)(bellFragments[2].x), 20, (int)(bellFragments[2].z));
-    // if (bellBlock != NULL) {
-    //     printf("three is %d \n", bellBlock->isAir);
-    // }
+    
 
     GLfloat Vertices[8][3] = {
         // front face
@@ -552,9 +635,10 @@ void mountainBellSceneRender()
     glUniform1f(timeLocation, currentTime);
 
     glBindVertexArray(worldVAO);
+
     // for (int i = 0; i < chunkLoaderManager.renderChunks.amtRenderChunks; i++) {
     //     Chunk *chunk = chunkLoaderManager.renderChunks.renderChunks[i];
-    //     // if (!chunk->hasVertices || chunk->firstVertex == -1 || chunk->lastVertex == -1) {
+    //     if (!chunk->hasVertices || chunk->firstVertex == -1 || chunk->lastVertex == -1) {
     //     //     printf(
     //     //         "Chunk %d: first=%d last=%d count=%d\n",
     //     //         i,
@@ -562,12 +646,17 @@ void mountainBellSceneRender()
     //     //         chunk->lastVertex,
     //     //         chunk->lastVertex - chunk->firstVertex + 1
     //     //     );
-    //     //     continue;
-    //     // }
+    //         continue;
+    //     }
     //     glDrawArrays(GL_TRIANGLES, chunk->firstVertex, chunk->lastVertex - chunk->firstVertex + 1);
     // }
     // glPolygonMode(GL_FRONT_AND_BACK, GL_LINE); // Wireframe
+
+    // * normal
     glDrawArrays(GL_TRIANGLES, 0, worldVertexCount);
+
+
+
     glBindVertexArray(0);
 
 
