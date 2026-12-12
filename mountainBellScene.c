@@ -94,12 +94,10 @@ void drawCircle(float centerX, float centerY, float radius, int segments) {
 
 void computeMapData() {
     // look at all loaded chunks and generate a sampled (like sample of 5x5 grid and average the heights of that) height map
-    // render that and then if the bell is out of the region, just add an arrow pointing to the bell fragment on the edge        
-    int mapWidth = 50;
-    int mapHeight = 50;
+    // render that and then if the bell is out of the region, just add an arrow pointing to the bell fragment on the edge       
 
     // compress from the chunk lengths to the width size
-    // printf("%d %d %d %d %d\n", mapWidth, mapHeight, renderChunksXWidth, renderChunksZHeight, mapHeight*mapWidth);
+    // printf("%d %d %d %d %d\n", MAP_WIDTH, MAP_HEIGHT, renderChunksXWidth, renderChunksZHeight, MAP_HEIGHT*MAP_WIDTH);
 
     int startWorldX = (int)player.position.x - CHUNK_RENDER_RADIUS * ChunkWidthX;
     int startWorldZ = (int)player.position.z - CHUNK_RENDER_RADIUS * ChunkLengthZ;
@@ -110,13 +108,13 @@ void computeMapData() {
     lowestY = ChunkHeightY;
     highestY = -1;
 
-    for (int mapX = 0; mapX < mapWidth; mapX++) {
-        for (int mapZ = 0; mapZ < mapHeight; mapZ++) {
-            int startX = startWorldX + mapX * worldWidth / mapWidth;
-            int endX = startWorldX + (mapX + 1) * worldWidth / mapWidth;
+    for (int mapX = 0; mapX < MAP_WIDTH; mapX++) {
+        for (int mapZ = 0; mapZ < MAP_HEIGHT; mapZ++) {
+            int startX = startWorldX + mapX * worldWidth / MAP_WIDTH;
+            int endX = startWorldX + (mapX + 1) * worldWidth / MAP_WIDTH;
 
-            int startZ = startWorldZ + mapZ * worldDepth / mapHeight;
-            int endZ = startWorldZ + (mapZ + 1) * worldDepth / mapHeight;
+            int startZ = startWorldZ + mapZ * worldDepth / MAP_HEIGHT;
+            int endZ = startWorldZ + (mapZ + 1) * worldDepth / MAP_HEIGHT;
 
             int heightSum = 0;
             int sampleCount = 0;
@@ -143,81 +141,125 @@ void computeMapData() {
                 }
             }
 
-            worldHeightMap[mapZ*mapWidth + mapX] =
+            worldHeightMap[mapZ*MAP_WIDTH + mapX] =
                 sampleCount > 0 ? heightSum / sampleCount : 0;
             
         }
     }
 }
 
+
+static void getTerrainColor(int height, float *r, float *g, float *b) {
+    float range = (float)(highestY - lowestY);
+    float t = range > 0.0f ? (height - lowestY) / range : 0.5f;
+
+    // Low terrain: dark green
+    if (t < 0.25f) {
+        *r = 0.13f; *g = 0.25f; *b = 0.15f;
+    }
+    // Hills: lighter green
+    else if (t < 0.50f) {
+        *r = 0.25f; *g = 0.38f; *b = 0.21f;
+    }
+    // Mountains: earthy brown
+    else if (t < 0.75f) {
+        *r = 0.48f; *g = 0.39f; *b = 0.27f;
+    }
+    // Peaks: pale stone
+    else {
+        *r = 0.68f; *g = 0.63f; *b = 0.50f;
+    }
+}
+
 void renderMap() {
-    glPointSize(10.0f);
+    int windowWidth = glutGet(GLUT_WINDOW_WIDTH);
+    int windowHeight = glutGet(GLUT_WINDOW_HEIGHT);
+
+    float mapSize = fminf(windowWidth, windowHeight) * 0.22f;
+    float margin = fminf(windowWidth, windowHeight) * 0.025f;
+
+    mapSize = fmaxf(mapSize, 100.0f);
+    mapSize = fminf(mapSize, 300.0f);
+
+    float mapX = windowWidth - mapSize - margin;
+    float mapY = margin;
+
+    float cellWidth = mapSize / MAP_WIDTH;
+    float cellHeight = mapSize / MAP_HEIGHT;
+
+
+    glColor3f(0.035f, 0.045f, 0.04f);
+    glBegin(GL_QUADS);
+        glVertex2f(mapX - 5, mapY - 5);
+        glVertex2f(mapX + mapSize + 5, mapY - 5);
+        glVertex2f(mapX + mapSize + 5, mapY + mapSize + 5);
+        glVertex2f(mapX - 5, mapY + mapSize + 5);
+    glEnd();
+
+    // terrain
     glBegin(GL_QUADS);
 
-    for (int row = 0; row < MAP_HEIGHT - 1; row++) {
-        for (int col = 0; col < MAP_WIDTH - 1; col++) {
-            int height = worldHeightMap[(MAP_HEIGHT - 1 - row)*MAP_WIDTH + col];
+    for (int row = 0; row < MAP_HEIGHT; row++) {
+        for (int col = 0; col < MAP_WIDTH; col++) {
+            int height = worldHeightMap[(MAP_HEIGHT - 1 - row) * MAP_WIDTH + col];
 
-            float color = (float)(height - lowestY) /
-                          (float)(highestY - lowestY) * 6.0f;
+            float r, g, b;
+            getTerrainColor(height, &r, &g, &b);
+            glColor3f(r, g, b);
 
-            glColor3f(0.12f + color * 0.12f,
-                      0.28f + color * 0.15f,
-                      0.12f + color * 0.08f);
-
-            float x = 100 + col * 10;
-            float y = 100 + row * 10;
+            float x = mapX + col * cellWidth;
+            float y = mapY + row * cellHeight;
 
             glVertex2f(x, y);
-            glVertex2f(x + 10, y);
-            glVertex2f(x + 10, y + 10);
-            glVertex2f(x, y + 10);
+            glVertex2f(x + cellWidth + 0.5f, y);
+            glVertex2f(x + cellWidth + 0.5f, y + cellHeight + 0.5f);
+            glVertex2f(x, y + cellHeight + 0.5f);
         }
     }
 
     glEnd();
-    
 
-    float centerX = 100 + MAP_WIDTH / 2 * 10;
-    float centerY = 100 + MAP_HEIGHT / 2 * 10;
+    // border
+    glColor3f(0.65f, 0.62f, 0.52f);
+    glLineWidth(2.0f);
+    glBegin(GL_LINE_LOOP);
+        glVertex2f(mapX - 3, mapY - 3);
+        glVertex2f(mapX + mapSize + 3, mapY - 3);
+        glVertex2f(mapX + mapSize + 3, mapY + mapSize + 3);
+        glVertex2f(mapX - 3, mapY + mapSize + 3);
+    glEnd();
+
+    // player direction marker
+    float centerX = mapX + mapSize * 0.5f;
+    float centerY = mapY + mapSize * 0.5f;
 
     float dirLength = sqrtf(PlayerDirX * PlayerDirX + PlayerDirZ * PlayerDirZ);
 
     if (dirLength > 0.0001f) {
-        float mapDirX = PlayerDirX / dirLength;
-        float mapDirY = -PlayerDirZ / dirLength;
+        float dirX = PlayerDirX / dirLength;
+        float dirY = -PlayerDirZ / dirLength;
 
-        float arrowLength = 25.0f;
-        float headLength = 9.0f;
-        float headWidth = 6.0f;
+        float perpX = -dirY;
+        float perpY = dirX;
 
-        float tipX = centerX + mapDirX * arrowLength;
-        float tipY = centerY + mapDirY * arrowLength;
+        float tipX = centerX + dirX * 9.0f;
+        float tipY = centerY + dirY * 9.0f;
 
-        float perpX = -mapDirY;
-        float perpY = mapDirX;
+        float backX = centerX - dirX * 6.0f;
+        float backY = centerY - dirY * 6.0f;
 
-        float baseX = tipX - mapDirX * headLength;
-        float baseY = tipY - mapDirY * headLength;
+        glColor3f(0.95f, 0.85f, 0.55f);
 
-        glLineWidth(4.0f);
-        glColor3f(1.0f, 0.0f, 0.0f);
-
-        glBegin(GL_LINES);
-            glVertex2f(centerX, centerY);
+        glBegin(GL_TRIANGLES);
             glVertex2f(tipX, tipY);
-
-            glVertex2f(tipX, tipY);
-            glVertex2f(baseX + perpX * headWidth, baseY + perpY * headWidth);
-
-            glVertex2f(tipX, tipY);
-            glVertex2f(baseX - perpX * headWidth, baseY - perpY * headWidth);
+            glVertex2f(backX + perpX * 5.0f, backY + perpY * 5.0f);
+            glVertex2f(backX - perpX * 5.0f, backY - perpY * 5.0f);
         glEnd();
     }
 
     glLineWidth(1.0f);
-    glColor3f(1.0f, 1.0f, 1.0f);
 }
+
 
 
 void mountainBellSceneRender()
@@ -234,7 +276,7 @@ void mountainBellSceneRender()
     }
     DELTA_TIME = (currentTime - lastTime);
     lastTime = currentTime;
-
+    
 
     float timeSun = glutGet(GLUT_ELAPSED_TIME) / 4000.0f;
     float orbitRadius = ChunkWidthX * CHUNK_RENDER_RADIUS * 2;
