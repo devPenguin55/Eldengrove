@@ -11,6 +11,7 @@
 #include "raycast.h"
 #include "entitySystem.h"
 #include "noise.h"
+#include "audio.h"
 
 #define MIN(a, b) ((a) < (b) ? (a) : (b))
 #define MIN4(a, b, c, d) (MIN(MIN(a, b), MIN(c, d)))
@@ -20,9 +21,16 @@
 #define MAP_WIDTH 50
 #define MAP_HEIGHT 50
 
+#define RAIN_COUNT 1500
+#define RAIN_RADIUS 15.0f
+#define RAIN_HEIGHT 15.0f
 
 Vec3 bellFragments[3];
+RainVert rainVertices[RAIN_COUNT*2];
 int *worldHeightMap = NULL;
+
+GLuint rainVAO, rainVBO;
+GLuint rainShader;
 
 // for the map
 int lowestY;
@@ -71,6 +79,74 @@ void initMountainBellScene() {
     printf("bell is at %f %f\n", bellFragments[2].x, bellFragments[2].z);
 
     worldHeightMap = malloc(sizeof(int) * MAP_WIDTH * MAP_HEIGHT);
+
+
+    for (int i = 0; i < RAIN_COUNT; i++) {
+        float x = ((float)rand() / RAND_MAX * 2.0f - 1.0f) * RAIN_RADIUS;
+        float z = ((float)rand() / RAND_MAX * 2.0f - 1.0f) * RAIN_RADIUS;
+        float y = (float)rand() / RAND_MAX * RAIN_HEIGHT;
+        float seed = (float)rand() / RAND_MAX;
+
+        for (int j = 0; j < 2; j++) {
+            RainVert *v = &rainVertices[i * 2 + j];
+            v->x = x;
+            v->y = y;
+            v->z = z;
+            v->seed = seed;
+            v->endpoint = (float)j;
+        }
+    }
+
+    glGenVertexArrays(1, &rainVAO);
+    glGenBuffers(1, &rainVBO);
+
+    glBindVertexArray(rainVAO);
+    glBindBuffer(GL_ARRAY_BUFFER, rainVBO);
+
+    glBufferData(
+        GL_ARRAY_BUFFER,
+        sizeof(rainVertices),
+        rainVertices,
+        GL_STATIC_DRAW
+    );
+
+    // position and seed
+    glVertexAttribPointer(
+        0, 4, GL_FLOAT, GL_FALSE,
+        sizeof(RainVert),
+        (void*)0
+    );
+    glEnableVertexAttribArray(0);
+
+    // endpoint
+    glVertexAttribPointer(
+        1, 1, GL_FLOAT, GL_FALSE,
+        sizeof(RainVert),
+        (void*)offsetof(RainVert, endpoint)
+    );
+    glEnableVertexAttribArray(1);
+
+    glBindVertexArray(0);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+
+
+
+    rainShader = glCreateProgram();
+    
+    GLuint rainShaderVS = compileShader("shaders/rainShader.vert", GL_VERTEX_SHADER);
+    GLuint rainShaderFS = compileShader("shaders/rainShader.frag", GL_FRAGMENT_SHADER);
+    glAttachShader(rainShader, rainShaderVS);
+    glAttachShader(rainShader, rainShaderFS);
+    
+    glVertexAttribPointer(0, 4, GL_FLOAT, GL_FALSE, sizeof(RainVert), (void*)0);
+    glEnableVertexAttribArray(0);
+
+    glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, sizeof(RainVert), (void*)offsetof(RainVert, endpoint));
+    glEnableVertexAttribArray(1);
+    glLinkProgram(rainShader);
+
+    audioPlayMusic("audio/thunderstorm.mp3");
 }
 
 void cleanupMountainBellSceneSpecifics() {
@@ -83,10 +159,7 @@ void drawCircle(float centerX, float centerY, float radius, int segments) {
 
     for (int i = 0; i <= segments; i++) {
         float angle = 2.0f * M_PI * i / segments;
-        glVertex2f(
-            centerX + cosf(angle) * radius,
-            centerY + sinf(angle) * radius
-        );
+        glVertex2f(centerX + cosf(angle) * radius, centerY + sinf(angle) * radius);
     }
 
     glEnd();
@@ -141,8 +214,7 @@ void computeMapData() {
                 }
             }
 
-            worldHeightMap[mapZ*MAP_WIDTH + mapX] =
-                sampleCount > 0 ? heightSum / sampleCount : 0;
+            worldHeightMap[mapZ*MAP_WIDTH + mapX] = sampleCount > 0 ? heightSum / sampleCount : 0;
             
         }
     }
@@ -153,19 +225,19 @@ static void getTerrainColor(int height, float *r, float *g, float *b) {
     float range = (float)(highestY - lowestY);
     float t = range > 0.0f ? (height - lowestY) / range : 0.5f;
 
-    // Low terrain: dark green
+    // low terrain: dark green
     if (t < 0.25f) {
         *r = 0.13f; *g = 0.25f; *b = 0.15f;
     }
-    // Hills: lighter green
+    // hills: lighter green
     else if (t < 0.50f) {
         *r = 0.25f; *g = 0.38f; *b = 0.21f;
     }
-    // Mountains: earthy brown
+    // mountains: earthy brown
     else if (t < 0.75f) {
         *r = 0.48f; *g = 0.39f; *b = 0.27f;
     }
-    // Peaks: pale stone
+    // peaks: pale stone
     else {
         *r = 0.68f; *g = 0.63f; *b = 0.50f;
     }
@@ -175,7 +247,7 @@ static void getTerrainColor(int height, float *r, float *g, float *b) {
 void drawMiniBell(float x, float y) {
     glColor3f(1.0f, 0.78f, 0.28f);
 
-    // Bell body
+    // bell body
     glBegin(GL_TRIANGLE_FAN);
         glVertex2f(x, y + 3.0f);
         glVertex2f(x - 5.0f, y + 3.0f);
@@ -186,7 +258,7 @@ void drawMiniBell(float x, float y) {
         glVertex2f(x + 5.0f, y + 3.0f);
     glEnd();
 
-    // Clapper
+    // clapper
     glColor3f(0.95f, 0.55f, 0.15f);
     glPointSize(3.0f);
     glBegin(GL_POINTS);
@@ -256,7 +328,7 @@ void renderMap() {
         }
     }
 
-    glEnd();
+    glEnd(); 
 
     // border
     glColor3f(0.65f, 0.62f, 0.52f);
@@ -306,25 +378,25 @@ void renderMap() {
     float worldDepth = CHUNK_RENDER_RADIUS * 2.0f * ChunkLengthZ;
 
     for (int i = 0; i < 3; i++) {
-        // Assuming y = 1 means the fragment is active.
+        // assuming y = 1 means the fragment is active.
         if (bellFragments[i].y <= 0)
             continue;
 
-        // Convert world coordinates into minimap coordinates.
+        // convert world coordinates into minimap coordinates.
         float normalizedX = (bellFragments[i].x - startWorldX) / worldWidth;
         float normalizedZ = (bellFragments[i].z - startWorldZ) / worldDepth;
 
         float bellX = mapX + normalizedX * mapSize;
         float bellY = mapY + (1.0f - normalizedZ) * mapSize;
 
-        // Inside the minimap
+        // inside the minimap
         if (normalizedX >= 0.0f && normalizedX <= 1.0f &&
             normalizedZ >= 0.0f && normalizedZ <= 1.0f) {
 
             drawMiniBell(bellX, bellY);
         }
         else {
-            // Direction toward the bell, relative to map center.
+            // direction toward the bell, relative to map center.
             float dirX = bellX - centerX;
             float dirY = bellY - centerY;
 
@@ -336,7 +408,7 @@ void renderMap() {
             dirX /= dirLength;
             dirY /= dirLength;
 
-            // Find intersection with minimap boundary.
+            // find intersection with minimap boundary.
             float halfSize = mapSize * 0.5f - 12.0f;
 
             float scaleX = fabsf(dirX) > 0.0001f
@@ -693,7 +765,7 @@ void mountainBellSceneRender()
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_BUFFER, 0);
-    renderEntityBoundingBox(&worldEntities.entities[0]);
+    // renderEntityBoundingBox(&worldEntities.entities[0]);
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_TEXTURE_2D_ARRAY);
     glDisable(GL_TEXTURE_3D);   
@@ -736,10 +808,33 @@ void mountainBellSceneRender()
         sunZ - rightZ*sunSize + upZ*sunSize);
     glEnd();
     glPopAttrib();
-        
+    
+    
+
+    glEnable(GL_BLEND);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    glUseProgram(rainShader);
+
+    glUniform3f(glGetUniformLocation(rainShader, "playerPosition"),
+        player.position.x,
+        player.position.y,
+        player.position.z
+    );
+
+
+    glUniform2f(glGetUniformLocation(rainShader, "windVelocity"), 1.0f, 1.0f);
+    glUniform1f(glGetUniformLocation(rainShader, "time"), (float)currentTime);
+
+    glBindVertexArray(rainVAO);
+    glDrawArrays(GL_LINES, 0, RAIN_COUNT * 2);
+    glBindVertexArray(0);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+
+
     glEnable(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST); 
-
+    
 
     if (selectedBlockToRender.active)
     {
@@ -791,7 +886,7 @@ void mountainBellSceneRender()
     glDisable(GL_CULL_FACE);
     glDepthMask(GL_FALSE);
 
-    // draw 2d things
+    // draw 2D things
     int inWater = isCameraInWater();
     if (inWater)
     {

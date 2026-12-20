@@ -200,6 +200,14 @@ typedef struct ModelManager {
     AnimatedModel *animatedModels;
 } ModelManager;
 
+typedef struct RainVert {
+    float x;
+    float y;
+    float z;
+    float seed;
+    float endpoint;
+} RainVert;
+
 extern GLfloat PlayerDirX;
 extern GLfloat PlayerDirY;
 extern GLfloat PlayerDirZ;
@@ -256,6 +264,7 @@ void face(
     GLfloat size[2]);
 void cubeFace(GLfloat Vertices[8][3], GLfloat transformation[3], GLfloat size[2], int faceType, int blockType);
 void drawText(const char *text, float x, float y);
+GLuint compileShader(const char *path, GLenum type);
 void drawGraphics();
 void checkForWorldChunkVerticesDeletion();
 int createModelInstance(Model *model, Vec3 *position, Vec3 *rotation, float scale);
