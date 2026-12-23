@@ -66,14 +66,12 @@ void initMountainBellScene() {
 
         bellFragments[i].x = (float)(chunkX+(ChunkWidthX/2));
         bellFragments[i].z = (float)(chunkZ+(ChunkLengthZ/2));
-        bellFragments[i].y = (float)(20+(MIN(ChunkWidthX/2, ChunkLengthZ/2)));
+        // * each bell will be at y=20, but the y component of this bell will say if the bell is present (0 not and 1 is)
+        bellFragments[i].y = 1;
     }
 
 
-    // * each bell will be at y=20, but the y component of this bell will say if the bell was collected or not
-    bellFragments[0].y = 1;
-    bellFragments[1].y = 1;
-    bellFragments[2].y = 1;
+    
     printf("bell is at %f %f\n", bellFragments[0].x, bellFragments[0].z);
     printf("bell is at %f %f\n", bellFragments[1].x, bellFragments[1].z);
     printf("bell is at %f %f\n", bellFragments[2].x, bellFragments[2].z);
@@ -146,7 +144,8 @@ void initMountainBellScene() {
     glEnableVertexAttribArray(1);
     glLinkProgram(rainShader);
 
-    audioPlayMusic("audio/thunderstorm.mp3");
+    audioPlayLoop("audio/thunderstorm.mp3", 0);
+    audioPlayLoop("audio/backgroundMusic.mp3", 1);
 }
 
 void cleanupMountainBellSceneSpecifics() {
@@ -359,7 +358,7 @@ void renderMap() {
         float backX = centerX - dirX * 6.0f;
         float backY = centerY - dirY * 6.0f;
 
-        glColor3f(0.95f, 0.85f, 0.55f);
+        glColor3f(0.80f, 0.92f, 1.0f);
 
         glBegin(GL_TRIANGLES);
             glVertex2f(tipX, tipY);
@@ -824,6 +823,7 @@ void mountainBellSceneRender()
 
     glUniform2f(glGetUniformLocation(rainShader, "windVelocity"), 1.0f, 1.0f);
     glUniform1f(glGetUniformLocation(rainShader, "time"), (float)currentTime);
+    glUniform1i(glGetUniformLocation(rainShader, "playerUnderCeiling"), player.isUnderCeiling);
 
     glBindVertexArray(rainVAO);
     glDrawArrays(GL_LINES, 0, RAIN_COUNT * 2);

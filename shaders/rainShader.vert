@@ -6,6 +6,7 @@ layout(location = 1) in float endpoint;
 uniform vec3 playerPosition;
 uniform vec2 windVelocity;
 uniform float time;
+uniform int playerUnderCeiling;
 
 out float rainAlpha;
 
@@ -34,6 +35,18 @@ void main() {
     position.z = playerPosition.z + mod(position.z - playerPosition.z + 35.0, 70.0) - 35.0;
 
     rainAlpha = 0.15 + seed * 0.25;
+
+
+    if (playerUnderCeiling == 1) {
+        if (((playerPosition.x - position.x)*(playerPosition.x - position.x) + (playerPosition.z - position.z)*(playerPosition.z - position.z))
+            < 8.0) {
+                rainAlpha = 0.0;
+            }
+    }
+
+    if (playerUnderCeiling == 2) {
+        rainAlpha = 0.0;
+    }
 
     gl_Position = gl_ModelViewProjectionMatrix * vec4(position, 1.0);
 }

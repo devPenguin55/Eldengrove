@@ -1,0 +1,11 @@
+Model Information:
+* title:	Remain Indoors Rig
+* source:	https://sketchfab.com/3d-models/remain-indoors-rig-1cb36424b0ad4e13b1480c4fedda53fc
+* author:	NO DONT EAT ME CASEOH (Ferris wheel) (https://sketchfab.com/NO.DONT.EAT.ME.CASEOH)
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+If you use this 3D model in your project be sure to copy paste this credit wherever you share it:
+This work is based on "Remain Indoors Rig" (https://sketchfab.com/3d-models/remain-indoors-rig-1cb36424b0ad4e13b1480c4fedda53fc) by NO DONT EAT ME CASEOH (Ferris wheel) (https://sketchfab.com/NO.DONT.EAT.ME.CASEOH) licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)

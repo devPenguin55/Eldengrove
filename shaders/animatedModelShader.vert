@@ -1,7 +1,6 @@
 #version 330 compatibility
 
 #define MAX_BONE_INFLUENCE 4
-#define MAX_BONES 200
 
 layout(location = 0) in vec3 position;
 layout(location = 1) in vec3 normal;
@@ -83,31 +82,33 @@ void main()
     vec4 totalPosition = vec4(0.0);
     vec3 totalNormal = vec3(0.0);
 
-    bool hasBone = false;
+    float totalWeight = 0.0;
 
     for (int i = 0; i < MAX_BONE_INFLUENCE; i++)
     {
-        if (boneIds[i] < 0)
+        if (boneIds[i] < 0 || boneIds[i] >= boneCount)
             continue;
 
-        hasBone = true;
+        if (boneWeights[i] <= 0.0)
+            continue;
 
-        mat4 boneMatrix =
-            getBoneMatrix(gl_InstanceID, boneIds[i]);
+        mat4 boneMatrix = getBoneMatrix(gl_InstanceID, boneIds[i]);
 
-        vec4 localPosition =
-            boneMatrix * vec4(position, 1.0);
 
-        totalPosition +=
-            localPosition * boneWeights[i];
+        totalPosition += boneMatrix * vec4(position, 1.0) * boneWeights[i];
 
-        totalNormal +=
-            mat3(boneMatrix) *
-            normal *
-            boneWeights[i];
+        
+        totalNormal += mat3(boneMatrix) * normal * boneWeights[i];
+
+        totalWeight += boneWeights[i];
     }
 
-    if (!hasBone)
+    if (totalWeight > 0.0001)
+    {
+        totalPosition /= totalWeight;
+        totalNormal /= totalWeight;
+    }
+    else
     {
         totalPosition = vec4(position, 1.0);
         totalNormal = normal;
@@ -140,6 +141,7 @@ void main()
 
     fragLightPos = lightPos;
     fragViewPos = viewPos;
+
 
     gl_Position =
         gl_ModelViewProjectionMatrix *

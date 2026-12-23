@@ -116,6 +116,7 @@ typedef struct Queue
 #define BLOCK_TYPE_SHORT_GRASS 9
 #define BLOCK_TYPE_TORCH 10
 #define BLOCK_TYPE_ENTITY_PLACED 11
+#define BLOCK_TYPE_BELL 12
 
 #define ChunkWidthX 16
 #define ChunkLengthZ 16

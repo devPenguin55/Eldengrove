@@ -14,6 +14,7 @@ typedef struct Player {
     int isInWater;
     float width;
     float height;
+    int isUnderCeiling;
 } Player;
 
 extern float totTime;

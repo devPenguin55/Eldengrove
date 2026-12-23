@@ -7,6 +7,7 @@
 #include "entitySystem.h"
 #include "render.h"
 #include "noise.h"
+#include "mountainBellScene.h"
 
 float totTime = 0.0f;
 float wind[2] = {0.0f, 0.0f};
@@ -186,11 +187,38 @@ int playerCollides(Player* player) {
 
                         rampHeightLocal += block->y; 
                         if ((rampHeightLocal - minY) > 0.55f) { 
+                            if (block->blockType == BLOCK_TYPE_BELL) {
+                                block->isAir = 1;
+                                printf("Collected bell\n");
+                                triggerRenderChunkRebuild(chunkAtPosition((int)(block->x), (int)(block->y), (int)(block->z)));
+                                player->velocity.y = 30.0f;
+                                
+                                for (int i = 0; i < 3; i++) {
+                                    if (((bellFragments[i].x - block->x)*(bellFragments[i].x - block->x) + (bellFragments[i].z - block->z)*(bellFragments[i].z - block->z))
+                                         < 64.0f) {
+                                        bellFragments[i].y = 0; // bell collected
+                                    }
+                                }
+                                return 0;
+                            }
                             return 1; 
                         } else { 
                             continue; 
                         } 
                     } else { 
+                        if (block->blockType == BLOCK_TYPE_BELL) {
+                            block->isAir = 1;
+                            printf("Collected bell\n");
+                            triggerRenderChunkRebuild(chunkAtPosition((int)(block->x), (int)(block->y), (int)(block->z)));
+                            player->velocity.y = 30.0f;
+                            for (int i = 0; i < 3; i++) {
+                                if (((bellFragments[i].x - block->x)*(bellFragments[i].x - block->x) + (bellFragments[i].z - block->z)*(bellFragments[i].z - block->z))
+                                < 64.0f) {
+                                    bellFragments[i].y = 0; // bell collected
+                                }
+                            }
+                            return 0;
+                        }
                         return 1; 
                     } 
                 } 
@@ -316,10 +344,28 @@ void updatePlayerPhysics(Player* player)
     if (player->position.y >= 45) {
         windMultiplier = 2.0f;
     }
-    wind[0] = perlinNoise(time * 0.10f, 0.0f, 55.0f) * (((int)time % 5)/5.0f)*6.0f;
-    wind[1] = perlinNoise(time * 0.10f, 100.0f, 155.0f) * (((int)time % 5)/5.0f)*6.0f;
+    // wind[0] = perlinNoise(time * 0.10f, 0.0f, 55.0f) * (((int)time % 5)/5.0f)*6.0f;
+    // wind[1] = perlinNoise(time * 0.10f, 100.0f, 155.0f) * (((int)time % 5)/5.0f)*6.0f;
     player->velocity.x += wind[0] * windMultiplier;
     player->velocity.z += wind[1] * windMultiplier;
+
+
+    if (player->velocity.x != 0.0f || player->velocity.z != 0.0f) {
+        Chunk *c = chunkAtPosition(player->position.x, player->position.y, player->position.z);
+        player->isUnderCeiling = 0;
+        if (c != NULL) {
+            int x = roundf(player->position.x);
+            int z = roundf(player->position.z);
+            for (int y = ChunkHeightY-1; y >= (int)(roundf(player->position.y)); y--) {
+                if (!c->blocks[x + z*ChunkWidthX + y*ChunkWidthX*ChunkLengthZ].isAir) {
+                    player->isUnderCeiling = 1;
+                    break;
+                }
+            }
+        }
+    }
+
+
     
     player->position.x += player->velocity.x * DELTA_TIME;
     player->position.y += 0.01;
@@ -352,7 +398,7 @@ void updatePlayerPhysics(Player* player)
                 player->position.y -= 0.001f;
                 if (startY - player->position.y > 2.0f)
                 {
-                    player->position.y = startY; // couldn't resolve - bail instead of falling forever
+                    player->position.y = startY; // couldn't resolve -> bail instead of falling forever
                     break;
                 }
             }
@@ -374,6 +420,10 @@ void updatePlayerPhysics(Player* player)
         }
 
         player->velocity.y = 0;
+    }
+
+    if (player->position.y < (float)SEA_LEVEL-2) {
+        player->isUnderCeiling = 2;
     }
 }
 

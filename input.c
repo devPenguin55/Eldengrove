@@ -25,7 +25,9 @@ Player player = (Player){
     .isOnGround = 0,
     .isInWater = 0,
     .width = 0.75f,
-    .height = 1.8f};
+    .height = 1.8f,
+    .isUnderCeiling = 0
+};
 GLfloat EYE_HEIGHT_OFFSET = 1.62f;
 GLfloat eyeX;
 GLfloat eyeY;

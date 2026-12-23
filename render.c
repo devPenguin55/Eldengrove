@@ -507,16 +507,18 @@ int getBoneId(AnimatedModel *model, const struct aiBone *bone) {
     return newBoneId;
 }
 
-void setVertexBoneData(AnimatedModelVertex *vertex, int boneId, float weight) {
-    for (int i = 0; i < MAX_BONE_INFLUENCE; i++) {
-        if (vertex->boneIds[i] == -1) {
+void setVertexBoneData(AnimatedModelVertex* vertex, int boneId, float weight) {
+    if (weight <= 0.0f) return;
+
+    for (int i = 0; i < 4; i++) {
+        if (vertex->boneIds[i] < 0) {
             vertex->boneIds[i] = boneId;
             vertex->boneWeights[i] = weight;
             return;
         }
     }
 
-    printf("Vertex already has %d bone influences\n", MAX_BONE_INFLUENCE);
+    printf("Vertex already has 4 bone influences\n");
 }
 
 GLuint createTextureArray(
@@ -596,7 +598,8 @@ GLuint createTextureArray(
 
 ModelNode *copyNodeTree(const struct aiNode *ainode, ModelNode *parent) {  
     ModelNode *node = malloc(sizeof(ModelNode));  
-    strncpy(node->name, ainode->mName.data, sizeof(node->name) - 1);  
+    strncpy(node->name, ainode->mName.data, sizeof(node->name) - 1);
+    node->name[sizeof(node->name) - 1] = '\0'; 
     node->transformation = mat4FromAiMatrix4x4(ainode->mTransformation);  
     node->parent = parent;  
     node->childCount = ainode->mNumChildren;  
@@ -761,11 +764,35 @@ int initAnimatedModel(const char *objPath) {
 
             for (unsigned int weightNumber = 0; weightNumber < bone->mNumWeights; weightNumber++) {
                 const struct aiVertexWeight *weight = &bone->mWeights[weightNumber];
+                // if (meshNumber == 1 && weight->mVertexId == 0) {
+                //     printf("Bone: %s, Weight: %f\n",
+                //         bone->mName.data, weight->mWeight);
+                // }
                 AnimatedModelVertex *vertex = &modelVertices[currentVertexNumber + weight->mVertexId];
                 setVertexBoneData(vertex, boneId, weight->mWeight);
             }
         }
 
+        for (unsigned int i = 0; i < mesh->mNumVertices; i++) {
+            AnimatedModelVertex *vertex = &modelVertices[currentVertexNumber + i];
+
+            float weightSum = 0.0f;
+
+            for (int j = 0; j < MAX_BONE_INFLUENCE; j++)
+                weightSum += vertex->boneWeights[j];
+
+            if (weightSum < 0.001f) {
+                
+                printf("Unweighted vertex: mesh %u, vertex %u, position (%f, %f, %f)\n",
+                    meshNumber, i,
+                    vertex->position[0],
+                    vertex->position[1],
+                    vertex->position[2]);
+                printf("Unweighted global vertex: %u\n", currentVertexNumber + i);
+            }
+        }
+
+        
         for (unsigned int i = 0; i < mesh->mNumFaces; i++) {
             const struct aiFace *face = &mesh->mFaces[i];
             modelIndices[curIndicesIndex++] = face->mIndices[0] + currentVertexNumber;
@@ -804,9 +831,9 @@ int initAnimatedModel(const char *objPath) {
         }
     }
 
-    currentModel->dimensions.x = 0.8f;
-    currentModel->dimensions.y = fabsf(max.y) - fabsf(min.y); // since y is up here (diff coord system for me)
-    currentModel->dimensions.z = 0.8f;
+    currentModel->dimensions.x = max.x - min.x;
+    currentModel->dimensions.y = max.y - min.y; // since y is up here (diff coord system for me)
+    currentModel->dimensions.z = max.z - min.z;
 
 
     glGenVertexArrays(1, &currentModel->vao);
@@ -930,6 +957,7 @@ int initAnimatedModel(const char *objPath) {
         Animation *anim = &currentModel->animations[a];  
   
         strncpy(anim->name, aiAnim->mName.data, sizeof(anim->name) - 1);  
+        anim->name[sizeof(anim->name) - 1] = '\0'; 
         anim->duration = aiAnim->mDuration;  
         anim->ticksPerSecond = aiAnim->mTicksPerSecond != 0 ? aiAnim->mTicksPerSecond : 25.0;  
   
@@ -941,7 +969,7 @@ int initAnimatedModel(const char *objPath) {
             AnimationChannel *channel = &anim->channels[c];  
   
             strncpy(channel->nodeName, nodeAnim->mNodeName.data, sizeof(channel->nodeName) - 1);  
-  
+            channel->nodeName[sizeof(channel->nodeName) - 1] = '\0'; 
             // printf(
             //     "%s: position=%u rotation=%u scale=%u\n",
             //     nodeAnim->mNodeName.data,
@@ -1094,6 +1122,7 @@ void updateBoneHierarchy(
                         model->bones[i].offsetMatrix
                     )
                 );
+        
             break;
         }
     }
@@ -1255,6 +1284,7 @@ int createAnimatedModelInstance(
     }
 
     if (animationIndex >= model->animationCount) {
+        printf("[ERROR] Animated Model Creation for Model with Animation Count of %d, but Animation Index %d was selected\n", model->animationCount, animationIndex);
         return -1;
     }
 
@@ -1325,7 +1355,7 @@ void updateAnimatedModelInstanceAnimationOnly(
 void updateAnimatedModelInstanceTransformOnly(
     AnimatedModel *model,
     int instanceIndex,
-    Vec3 *newPosition, 
+    Vec3 *newPosition,  
     Vec3 *newRotation, 
     float newScale
 ) {
@@ -1352,9 +1382,9 @@ void updateAnimatedModelInstanceTransformOnly(
 
     glBufferSubData(
         GL_ARRAY_BUFFER,
-        instanceIndex * sizeof(ModelInstance),
-        sizeof(ModelInstance),
-        &model->instances[instanceIndex]
+        instanceIndex * sizeof(AnimatedModelInstanceData),
+        sizeof(AnimatedModelInstanceData),
+        transform
     );
 }
 
@@ -1434,7 +1464,8 @@ void initModelManager() {
 
 
 
-    initAnimatedModel("assets/OBJ/Cleric.gltf");
+    initAnimatedModel("assets/OBJ/redThinMonster.gltf");  // ANIMATED_MODEL_INDEX_RED_THIN_MONSTER     0
+    initAnimatedModel("assets/OBJ/tentacleMonster.gltf"); // ANIMATED_MODEL_INDEX_RED_TENTACLE_MONSTER 1
 
     // exit(5);
 
@@ -1444,7 +1475,7 @@ void initModelManager() {
     // // ! WARNING! dont try to make a pointer to the model, since it might not be valid after generating more instances
     // for (int i = 0; i < 100; i++)
     // {
-    //     createModelInstance(&modelM  anager.models[treeModelIndex], &(Vec3){33.0f+i*5, 60.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, 1.0f);
+    //     createModelInstance(&modelManager.models[treeModelIndex], &(Vec3){33.0f+i*5, 60.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, 1.0f);
     // }
     // for (int i = 0; i < 100; i++)
     // {
@@ -1453,9 +1484,8 @@ void initModelManager() {
 
     initEntitySystem();
 
-    createEntity(ANIMATED_MODEL_INDEX_CLERIC, 1, &(Vec3){33.0f, 85.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, 1.0f);
-    
-    
+    createEntity(ANIMATED_MODEL_INDEX_RED_THIN_MONSTER, 0, &(Vec3){33.0f, 85.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, &(Vec3){90.0f, 0.0f, 0.0f}, 1.0f);
+    createEntity(ANIMATED_MODEL_INDEX_RED_TENTACLE_MONSTER, 0, &(Vec3){43.0f, 85.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, &(Vec3){90.0f, 0.0f, 0.0f}, 0.02f);
 }
 
 void renderEntityBoundingBox(Entity *entity)
@@ -1620,7 +1650,8 @@ void initGraphics()
         "assets/blue_orchid.png", // 9
         "assets/short_grass.png", // 10
         "assets/torch.png",       // 11
-        "assets/test.png"         // 12
+        "assets/test.png",        // 12
+        "assets/bell.png"         // 13
     };
 
     int GRASS_SIDE_TEXTURE_ARRAY_INDEX = 0;
@@ -1636,6 +1667,7 @@ void initGraphics()
     int SHORT_GRASS_TEXTURE_ARRAY_INDEX = 10;
     int TORCH_TEXTURE_ARRAY_INDEX = 11;
     int BLOCK_TYPE_ENTITY_PLACED_INDEX = 12;
+    int BLOCK_TYPE_BELL_INDEX = 13;
 
     blockRegistry[BLOCK_TYPE_GRASS] = (BlockType){
         .id = BLOCK_TYPE_GRASS,
@@ -1767,6 +1799,18 @@ void initGraphics()
         .isRenderCross = 0,
         .isPhysicsSolid = 1,
         .lightEmissivePower = 0
+    };
+
+    blockRegistry[BLOCK_TYPE_BELL] = (BlockType){
+        .id = BLOCK_TYPE_BELL,
+        .sideTexture = BLOCK_TYPE_BELL_INDEX,
+        .topTexture = BLOCK_TYPE_BELL_INDEX,
+        .bottomTexture = BLOCK_TYPE_BELL_INDEX,
+        .isRenderSolid = 0,
+        .blockBreakingTime = 0.1f,
+        .isRenderCross = 1,
+        .isPhysicsSolid = 1,
+        .lightEmissivePower = 8
     };
 
     blockTextureArray = loadTextureArray(blockTextures, sizeof(blockTextures) / sizeof(blockTextures[0]));

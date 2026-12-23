@@ -2,6 +2,10 @@
 #include "miniaudio.h"
 #include "audio.h"
 
+#define MAX_LOOP_SOUNDS 16
+ma_sound loopSounds[MAX_LOOP_SOUNDS];
+int loopActive[MAX_LOOP_SOUNDS] = {0};
+
 ma_engine audioEngine;
 ma_sound currentMusic;
 
@@ -18,22 +22,34 @@ void audioPlay(const char* path) {
 }
 
 
-void audioPlayMusic(const char* path) {
-    ma_sound_uninit(&currentMusic);
+void audioPlayLoop(const char* path, int index) {
+    if (index < 0 || index >= MAX_LOOP_SOUNDS) return;
 
-    ma_sound_init_from_file(
-        &audioEngine,
-        path,
-        MA_SOUND_FLAG_STREAM,
-        NULL,
-        NULL,
-        &currentMusic
-    );
+    if (loopActive[index]) {
+        ma_sound_uninit(&loopSounds[index]);
+        loopActive[index] = 0;
+    }
 
-    ma_sound_set_looping(&currentMusic, MA_TRUE);
-    ma_sound_start(&currentMusic);
+    if (ma_sound_init_from_file(&audioEngine, path, MA_SOUND_FLAG_STREAM, NULL, NULL, &loopSounds[index]) != MA_SUCCESS) { return; }
+
+    ma_sound_set_looping(&loopSounds[index], MA_TRUE);
+    ma_sound_start(&loopSounds[index]);
+    loopActive[index] = 1;
+}
+
+void audioStopLoop(int index) {
+    if (index < 0 || index >= MAX_LOOP_SOUNDS) return;
+
+    if (loopActive[index]) {
+        ma_sound_uninit(&loopSounds[index]);
+        loopActive[index] = 0;
+    }
 }
 
 void audioShutdown() {
+    for (int i = 0; i < MAX_LOOP_SOUNDS; i++) {
+        audioStopLoop(i);
+    }
+
     ma_engine_uninit(&audioEngine);
 }

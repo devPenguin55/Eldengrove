@@ -58,7 +58,8 @@ typedef struct WorldEntities {
     int capacity;
 } WorldEntities;
 
-#define ANIMATED_MODEL_INDEX_CLERIC 0
+#define ANIMATED_MODEL_INDEX_RED_THIN_MONSTER     0
+#define ANIMATED_MODEL_INDEX_RED_TENTACLE_MONSTER 1
 
 void initEntitySystem();
 void createEntity(int animatedModelIndex, int curAnimationIndex, Vec3 *position, Vec3 *velocity, Vec3 *rotation, float size);

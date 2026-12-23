@@ -769,7 +769,7 @@ void createMountainBellSceneChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int 
     if (isBellChunk) {
         Block *b = &chunk->blocks[ChunkWidthX/2 + (ChunkLengthZ/2) * ChunkWidthX + (20+ChunkWidthX/2) * ChunkWidthX * ChunkLengthZ];
         b->isAir = 0;
-        b->blockType = BLOCK_TYPE_ENTITY_PLACED;
+        b->blockType = BLOCK_TYPE_BELL;
     }
 
 }

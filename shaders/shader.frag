@@ -199,7 +199,10 @@ void main()
     {
         float fogFactor = calculateFog(fragIn.worldPos);
         texColor.rgb = mix(fogColor, texColor.rgb, fogFactor);
+        vec3 darkness = {0.0, 0.0, 0.0};
+        texColor.rgb = mix(darkness, texColor.rgb, 0.7);
     }
+    
 
     fragColor = texColor;
     
