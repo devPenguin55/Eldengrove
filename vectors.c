@@ -372,3 +372,4 @@ Mat4 mat4FromAiMatrix4x4(struct aiMatrix4x4 matrix) {
 
     return result;
 }
+

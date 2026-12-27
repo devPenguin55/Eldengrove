@@ -764,7 +764,9 @@ void mountainBellSceneRender()
     glBindTexture(GL_TEXTURE_2D_ARRAY, 0);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_BUFFER, 0);
-    // renderEntityBoundingBox(&worldEntities.entities[0]);
+    for (int i = 0; i < worldEntities.amtEntities; i++) {
+        renderEntityBoundingBox(&worldEntities.entities[i]);
+    }
     glDisable(GL_TEXTURE_2D);
     glDisable(GL_TEXTURE_2D_ARRAY);
     glDisable(GL_TEXTURE_3D);   

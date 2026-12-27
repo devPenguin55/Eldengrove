@@ -24,6 +24,7 @@ uniform samplerBuffer boneMatrices;
 uniform vec3 lightPos;
 uniform vec3 viewPos;
 uniform int boneCount;
+uniform float boundMinY;
 
 mat4 getBoneMatrix(int instanceIndex, int boneIndex)
 {
@@ -121,6 +122,8 @@ void main()
         rotationY(rotationAngles.y) *
         rotationX(rotationAngles.x);
 
+
+    totalPosition.z -= boundMinY;
     totalPosition.xyz *= instanceScale;
 
     totalPosition = rotation * totalPosition;

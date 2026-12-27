@@ -91,6 +91,7 @@ float calculateFog(vec3 worldPos) {
 
 void main()
 {    
+    // discard;
     int layer = int(fragIn.fragLayer);
 
     vec4 texColor; 

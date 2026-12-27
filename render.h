@@ -188,6 +188,8 @@ typedef struct AnimatedModel {
     unsigned int instanceCapacity;
 
     Vec3 dimensions;
+
+    float boundMinY;
 } AnimatedModel;
 
 typedef struct ModelManager {
@@ -288,6 +290,15 @@ void updateAnimatedModelInstanceTransformOnly(
     Vec3 *newRotation, 
     float newScale
 );
+void updateBoneHierarchy(
+    AnimatedModel *model,
+    AnimatedModelInstance *instance,
+    ModelNode *node,
+    Animation *anim,
+    double animationTime,
+    Mat4 parentTransform
+);
+Vec3 mat4TransformPoint(Mat4 matrix, Vec3 point);
 void uploadBoneMatrices(AnimatedModel *model);
 void renderAnimatedModel(AnimatedModel *model);
 void uploadLighting();

@@ -4,6 +4,7 @@
 #include <GL/glut.h>
 #include <GL/freeglut.h>
 #include <stdio.h>
+#include <float.h>
 #define STB_IMAGE_IMPLEMENTATION
 #include "stb_image.h"
 
@@ -490,6 +491,25 @@ int initModel(const char *objPath) {
     return currentModelIndex;
 }
 
+void printNodeTransforms(const struct aiNode *node, int depth) {
+    struct aiMatrix4x4 m = node->mTransformation;
+
+    float scaleX = sqrtf(m.a1*m.a1 + m.b1*m.b1 + m.c1*m.c1);
+    float scaleY = sqrtf(m.a2*m.a2 + m.b2*m.b2 + m.c2*m.c2);
+    float scaleZ = sqrtf(m.a3*m.a3 + m.b3*m.b3 + m.c3*m.c3);
+
+    printf("%*s%s | scale: %f %f %f | meshes: %u\n",
+        depth * 2, "",
+        node->mName.data,
+        scaleX, scaleY, scaleZ,
+        node->mNumMeshes
+    );
+
+    for (unsigned int i = 0; i < node->mNumChildren; i++) {
+        printNodeTransforms(node->mChildren[i], depth + 1);
+    }
+}
+
 int getBoneId(AnimatedModel *model, const struct aiBone *bone) {
     for (unsigned int i = 0; i < model->boneCount; i++) {
         if (strcmp(model->bones[i].name, bone->mName.data) == 0) {
@@ -609,7 +629,112 @@ ModelNode *copyNodeTree(const struct aiNode *ainode, ModelNode *parent) {
     }  
     return node;  
 }  
-  
+
+
+void calculateAnimatedBounds(
+    AnimatedModel *model,
+    AnimatedModelVertex *vertices,
+    unsigned int vertexCount,
+    const Mat4 *boneMatrices
+) {
+    if (model == NULL || vertices == NULL ||
+        boneMatrices == NULL || vertexCount == 0)
+        return;
+
+    Vec3 min = {FLT_MAX, FLT_MAX, FLT_MAX};
+    Vec3 max = {-FLT_MAX, -FLT_MAX, -FLT_MAX};
+
+    for (unsigned int i = 0; i < vertexCount; i++) {
+        AnimatedModelVertex *vertex = &vertices[i];
+        Vec3 position = {0, 0, 0};
+        Vec3 original = {
+            vertex->position[0],
+            vertex->position[1],
+            vertex->position[2]
+        };
+        float weightSum = 0.0f;
+
+        for (int j = 0; j < MAX_BONE_INFLUENCE; j++) {
+            int boneId = vertex->boneIds[j];
+            float weight = vertex->boneWeights[j];
+
+            if (boneId < 0 || boneId >= model->boneCount || weight <= 0.0f)
+                continue;
+
+            Vec3 transformed = mat4TransformPoint(
+                boneMatrices[boneId],
+                original
+            );
+
+            position.x += transformed.x * weight;
+            position.y += transformed.y * weight;
+            position.z += transformed.z * weight;
+            weightSum += weight;
+        }
+
+        if (weightSum > 0.0001f) {
+            position.x /= weightSum;
+            position.y /= weightSum;
+            position.z /= weightSum;
+        } else {
+            position = original;
+        }
+
+        min.x = fminf(min.x, position.x);
+        min.y = fminf(min.y, position.y);
+        min.z = fminf(min.z, position.z);
+        max.x = fmaxf(max.x, position.x);
+        max.y = fmaxf(max.y, position.y);
+        max.z = fmaxf(max.z, position.z);
+    }
+
+    model->dimensions.x = max.x - min.x;
+    model->dimensions.y = max.y - min.y;
+    model->dimensions.z = max.z - min.z;
+
+    model->boundMinY = min.z; 
+    printf("Animated dimensions: %f, %f, %f\n",
+        model->dimensions.x,
+        model->dimensions.y,
+        model->dimensions.z
+    );
+}
+
+void calculateBindPoseHierarchy(
+    AnimatedModel *model,
+    ModelNode *node,
+    Mat4 *boneMatrices,
+    Mat4 parentTransform
+) {
+    if (node == NULL) return;
+
+    Mat4 globalTransform = mat4Multiply(
+        parentTransform,
+        node->transformation
+    );
+
+    for (unsigned int i = 0; i < model->boneCount; i++) {
+        if (strcmp(model->bones[i].name, node->name) == 0) {
+            boneMatrices[i] = mat4Multiply(
+                model->globalInverseTransform,
+                mat4Multiply(
+                    globalTransform,
+                    model->bones[i].offsetMatrix
+                )
+            );
+            break;
+        }
+    }
+
+    for (unsigned int i = 0; i < node->childCount; i++) {
+        calculateBindPoseHierarchy(
+            model,
+            node->children[i],
+            boneMatrices,
+            globalTransform
+        );
+    }
+}
 
 int initAnimatedModel(const char *objPath) {
     if (modelManager.amtAnimatedModels >= modelManager.animatedModelCapacity) {
@@ -620,7 +745,7 @@ int initAnimatedModel(const char *objPath) {
     int currentModelIndex = modelManager.amtAnimatedModels;
 
     const struct aiScene *assimpScene = aiImportFile(objPath, aiProcess_Triangulate |  aiProcess_JoinIdenticalVertices  |  aiProcess_CalcTangentSpace | aiProcess_FlipUVs);
-
+    printNodeTransforms(assimpScene->mRootNode, 0);
     if (assimpScene == NULL) {
         printf("Failed to import model: %s\n", aiGetErrorString());
         return -1;
@@ -803,37 +928,35 @@ int initAnimatedModel(const char *objPath) {
         currentVertexNumber += mesh->mNumVertices;
     }
 
-    Vec3 min = {
-        99999,
-        99999,
-        99999
-    };
+    
+    currentModel->rootNode = copyNodeTree(assimpScene->mRootNode, NULL);
+    currentModel->globalInverseTransform = mat4Inverse(
+        mat4FromAiMatrix4x4(assimpScene->mRootNode->mTransformation)
+    );
+    
 
-    Vec3 max = {
-        -99999,
-        -99999,
-        -99999
-    };
+    Mat4 *boneMatrices = malloc(sizeof(Mat4) * currentModel->boneCount);
 
-    for (unsigned int m = 0; m < assimpScene->mNumMeshes; m++) {
-        struct aiMesh *mesh = assimpScene->mMeshes[m];
+    for (unsigned int i = 0; i < currentModel->boneCount; i++)
+        boneMatrices[i] = mat4Identity();
+ 
+    calculateBindPoseHierarchy(
+        currentModel,
+        currentModel->rootNode,
+        boneMatrices,
+        mat4Identity()
+    ); 
 
-        for (unsigned int v = 0; v < mesh->mNumVertices; v++) {
-            struct aiVector3D p = mesh->mVertices[v];
+    calculateAnimatedBounds(
+        currentModel,
+        modelVertices,
+        totalModelVertices,
+        boneMatrices
+    );
 
-            min.x = fminf(min.x, p.x);
-            min.y = fminf(min.y, p.y);
-            min.z = fminf(min.z, p.z);
+    free(boneMatrices);
 
-            max.x = fmaxf(max.x, p.x);
-            max.y = fmaxf(max.y, p.y);
-            max.z = fmaxf(max.z, p.z);
-        }
-    }
 
-    currentModel->dimensions.x = max.x - min.x;
-    currentModel->dimensions.y = max.y - min.y; // since y is up here (diff coord system for me)
-    currentModel->dimensions.z = max.z - min.z;
 
 
     glGenVertexArrays(1, &currentModel->vao);
@@ -1016,10 +1139,7 @@ int initAnimatedModel(const char *objPath) {
 
     printf("%d animations", assimpScene->mNumAnimations);
 
-    currentModel->rootNode = copyNodeTree(assimpScene->mRootNode, NULL);
-    currentModel->globalInverseTransform = mat4Inverse(
-        mat4FromAiMatrix4x4(assimpScene->mRootNode->mTransformation)
-    );
+    
 
     
     
@@ -1081,7 +1201,18 @@ Vec3 interpolateScale(AnimationChannel *channel, double time) {
     }  
     return channel->scaleKeys[channel->scaleKeyCount - 1].value;  
 }  
-  
+
+Vec3 mat4TransformPoint(Mat4 matrix, Vec3 point) {
+    Vec3 result;
+    result.x = matrix.m[0][0] * point.x + matrix.m[0][1] * point.y +
+               matrix.m[0][2] * point.z + matrix.m[0][3];
+    result.y = matrix.m[1][0] * point.x + matrix.m[1][1] * point.y +
+               matrix.m[1][2] * point.z + matrix.m[1][3];
+    result.z = matrix.m[2][0] * point.x + matrix.m[2][1] * point.y +
+               matrix.m[2][2] * point.z + matrix.m[2][3];
+    return result;
+}
+
 void updateBoneHierarchy(
     AnimatedModel *model,
     AnimatedModelInstance *instance,
@@ -1350,6 +1481,7 @@ void updateAnimatedModelInstanceAnimationOnly(
         instance->animationTime,
         mat4Identity()
     );
+    
 }
 
 void updateAnimatedModelInstanceTransformOnly(
@@ -1484,7 +1616,7 @@ void initModelManager() {
 
     initEntitySystem();
 
-    createEntity(ANIMATED_MODEL_INDEX_RED_THIN_MONSTER, 0, &(Vec3){33.0f, 85.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, &(Vec3){90.0f, 0.0f, 0.0f}, 1.0f);
+    createEntity(ANIMATED_MODEL_INDEX_RED_THIN_MONSTER, 0, &(Vec3){33.0f, 85.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, &(Vec3){90.0f, 0.0f, 0.0f}, 0.1f); // 0.10f
     createEntity(ANIMATED_MODEL_INDEX_RED_TENTACLE_MONSTER, 0, &(Vec3){43.0f, 85.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, &(Vec3){90.0f, 0.0f, 0.0f}, 0.02f);
 }
 
@@ -3124,6 +3256,11 @@ void renderAnimatedModel(AnimatedModel *model) {
     glUniform3f(
         glGetUniformLocation(animatedModelShader, "viewPos"),
         eyeX, eyeY, eyeZ
+    );
+
+    glUniform1f(
+        glGetUniformLocation(animatedModelShader, "boundMinY"),
+        model->boundMinY
     );
 
     glBindVertexArray(model->vao);
