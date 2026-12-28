@@ -50,6 +50,8 @@ typedef struct Entity {
     Vec3 *path;
     int pathLength;
     int pathIndex;
+
+    float atRestTimer;
 } Entity;
 
 typedef struct WorldEntities {

@@ -190,6 +190,7 @@ typedef struct AnimatedModel {
     Vec3 dimensions;
 
     float boundMinY;
+    float additionalConstantAlignmentRotation;
 } AnimatedModel;
 
 typedef struct ModelManager {

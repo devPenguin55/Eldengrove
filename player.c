@@ -97,32 +97,14 @@ float playerHalfWidth(Player *player)
     return player->width * 0.5f;
 }
 
-float entityHalfWidthX(Entity *entity)
-{
+float entityHalfWidthX(Entity *entity) {
     Vec3 dimensions = modelManager.animatedModels[entity->animatedModelIndex].dimensions;
-
-    float halfX = dimensions.x * 0.5f;
-    float halfZ = dimensions.z * 0.5f;
-    float angle = radians(entity->rotation.y);
-
-    return entity->size * (
-        fabsf(cosf(angle)) * halfX +
-        fabsf(sinf(angle)) * halfZ
-    );
+    return entity->size * dimensions.x * 0.5f;
 }
 
-float entityHalfWidthZ(Entity *entity)
-{
+float entityHalfWidthZ(Entity *entity) {
     Vec3 dimensions = modelManager.animatedModels[entity->animatedModelIndex].dimensions;
-
-    float halfX = dimensions.x * 0.5f;
-    float halfZ = dimensions.z * 0.5f;
-    float angle = radians(entity->rotation.y);
-
-    return entity->size * (
-        fabsf(sinf(angle)) * halfX +
-        fabsf(cosf(angle)) * halfZ
-    );
+    return entity->size * dimensions.z * 0.5f;
 }
 
 float getSlopeHeight(Block* block, float x, float z)
@@ -321,8 +303,6 @@ int entityCollides(Entity *entity) {
     return 0; 
 }
 
-
-
 void updatePlayerPhysics(Player* player)
 {
     if (totTime < 5.0) { totTime += DELTA_TIME; return; }
@@ -433,7 +413,7 @@ void updateEntityPhysics(Entity *entity)
     float gravity = (entity->isInWater) ? (2.50f) : (20.0f);
 
     entity->velocity.y -= gravity * DELTA_TIME;
-    
+
     entity->isOnGround = 0;
 
     float windMultiplier = 1.0f;    

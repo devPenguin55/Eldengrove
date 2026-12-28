@@ -444,6 +444,7 @@ void createMountainBellSceneChunk(Chunk *chunk, GLfloat xAdd, GLfloat zAdd, int 
             plainsMask = clamp((plainsMask + 1.0f) * 0.5f, 0.15f, 1.0f); 
 
             int h = 34;
+            // ! WARNING -> REMOVE
             h += (int)(rolling  * 80.0f * plainsMask);
             h += (int)(bigHills * 80.0f * plainsMask);
             

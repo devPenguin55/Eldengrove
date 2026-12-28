@@ -70,6 +70,7 @@ void createEntity(int animatedModelIndex, int curAnimationIndex, Vec3 *position,
     worldEntities.entities[worldEntities.amtEntities].pathIndex = -1;
     worldEntities.entities[worldEntities.amtEntities].pathLength = -1;
     worldEntities.entities[worldEntities.amtEntities].path = NULL;
+    worldEntities.entities[worldEntities.amtEntities].atRestTimer = 0.0f;
     worldEntities.amtEntities++;
 }
 float h(Vec3 pos1, Vec3 pos2)
@@ -666,25 +667,28 @@ static void fallbackSteer(Entity *e) {
 void worldEntityUpdate() {
     for (int i = 0; i < worldEntities.amtEntities; i++) {
         Entity *curEntity = &worldEntities.entities[i];
-
-        if (
-            ((curEntity->position.x - player.position.x) * (curEntity->position.x - player.position.x) +
-            (curEntity->position.y - player.position.y) * (curEntity->position.y - player.position.y) +
-            (curEntity->position.z - player.position.z) * (curEntity->position.z - player.position.z)) > (ENTITY_MAX_SEARCH_DIST * ENTITY_MAX_SEARCH_DIST*2)
-        ) {
-            curEntity->isInViewToRender = 0;
-            AnimatedModel *model = &modelManager.animatedModels[curEntity->animatedModelIndex];
-            updateAnimatedModelInstanceTransformOnly(
-                model,
-                curEntity->animatedModelInstanceIndex,
-                &curEntity->position,
-                &curEntity->rotation,
-                0.0f
-            );
-            continue;
-        } else {
-            curEntity->isInViewToRender = 1;
-        }
+        // if (
+        //     ((curEntity->position.x - player.position.x) * (curEntity->position.x - player.position.x) +
+        //     (curEntity->position.y - player.position.y) * (curEntity->position.y - player.position.y) +
+        //     (curEntity->position.z - player.position.z) * (curEntity->position.z - player.position.z)) > (ENTITY_MAX_SEARCH_DIST * ENTITY_MAX_SEARCH_DIST*2)
+        // ) {
+        //     curEntity->isInViewToRender = 0;
+        //     AnimatedModel *model = &modelManager.animatedModels[curEntity->animatedModelIndex];
+        //     printf("GONE!!!\n");
+        //     curEntity->position.y = 70.0f;
+        //     curEntity->position.x = player.position.x+5;
+        //     curEntity->position.z = player.position.z+5;
+        //     updateAnimatedModelInstanceTransformOnly(
+        //         model,
+        //         curEntity->animatedModelInstanceIndex,
+        //         &curEntity->position,
+        //         &curEntity->rotation,
+        //         0.0f
+        //     );
+        //     continue;
+        // } else {
+        //     curEntity->isInViewToRender = 1;
+        // }
 
         curEntity->isInWater = heightInWater(&curEntity->position);
 
@@ -719,13 +723,28 @@ void worldEntityUpdate() {
             }
         }
 
-        if ((fabs(curEntity->position.x-player.position.x) + fabs(curEntity->position.z-player.position.z)) > 20.0f && curEntity->position.y < 60.0f) {
-            curEntity->velocity.y += 20.0f;
+        // if ((fabs(curEntity->position.x-player.position.x) + fabs(curEntity->position.z-player.position.z)) > 20.0f && curEntity->position.y < 60.0f) {
+        //     curEntity->velocity.y += 20.0f;
+        // }
+
+        if (curEntity->velocity.x == 0 && curEntity->velocity.z == 0) {
+            curEntity->atRestTimer += DELTA_TIME;
+            if (curEntity->atRestTimer > 5.0f) {
+                curEntity->position.y += 20.0f;
+                curEntity->velocity.y += 30.0f;
+                // printf("at rest timer triggered!");
+                curEntity->atRestTimer = 0.0f;
+            }
+        } else {
+            curEntity->atRestTimer = 0.0f;
         }
 
         updateEntityPhysics(curEntity);
         
+
         AnimatedModel *model = &modelManager.animatedModels[curEntity->animatedModelIndex];
+        float targetRotation = model->additionalConstantAlignmentRotation + (-1.0f * atan2f(curEntity->velocity.x, curEntity->velocity.z) * (180.0f / M_PI));
+        curEntity->rotation.y += (targetRotation - curEntity->rotation.y) * DELTA_TIME * 5;
         updateAnimatedModelInstanceTransformOnly(
             model,
             curEntity->animatedModelInstanceIndex,

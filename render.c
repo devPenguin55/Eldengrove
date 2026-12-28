@@ -692,6 +692,9 @@ void calculateAnimatedBounds(
     model->dimensions.y = max.y - min.y;
     model->dimensions.z = max.z - min.z;
 
+    model->dimensions.x = sqrtf(model->dimensions.x * model->dimensions.x + model->dimensions.z * model->dimensions.z);
+    model->dimensions.z = model->dimensions.x;
+
     model->boundMinY = min.z; 
     printf("Animated dimensions: %f, %f, %f\n",
         model->dimensions.x,
@@ -736,7 +739,7 @@ void calculateBindPoseHierarchy(
     }
 }
 
-int initAnimatedModel(const char *objPath) {
+int initAnimatedModel(const char *objPath, float additionalConstantAlignmentRotation) {
     if (modelManager.amtAnimatedModels >= modelManager.animatedModelCapacity) {
         modelManager.animatedModelCapacity *= 2;
         modelManager.animatedModels = realloc(modelManager.animatedModels, sizeof(AnimatedModel) * modelManager.animatedModelCapacity);
@@ -757,7 +760,7 @@ int initAnimatedModel(const char *objPath) {
     }
     
     modelManager.amtAnimatedModels++;
-
+    
 
     memset(currentModel, 0, sizeof(AnimatedModel));
 
@@ -766,6 +769,8 @@ int initAnimatedModel(const char *objPath) {
     int materialIndexToTextureMap[assimpScene->mNumMaterials];
     memset(texturePaths, 0, sizeof(texturePaths));
     memset(modelTextures, 0, sizeof(modelTextures));
+
+    currentModel->additionalConstantAlignmentRotation = additionalConstantAlignmentRotation;
 
 
     TextureData *textureData = malloc(sizeof(TextureData) * assimpScene->mNumMaterials);
@@ -1596,8 +1601,8 @@ void initModelManager() {
 
 
 
-    initAnimatedModel("assets/OBJ/redThinMonster.gltf");  // ANIMATED_MODEL_INDEX_RED_THIN_MONSTER     0
-    initAnimatedModel("assets/OBJ/tentacleMonster.gltf"); // ANIMATED_MODEL_INDEX_RED_TENTACLE_MONSTER 1
+    initAnimatedModel("assets/OBJ/redThinMonster.gltf", 90.0f);  // ANIMATED_MODEL_INDEX_RED_THIN_MONSTER     0
+    initAnimatedModel("assets/OBJ/tentacleMonster.gltf", 0.0f); // ANIMATED_MODEL_INDEX_RED_TENTACLE_MONSTER 1
 
     // exit(5);
 
@@ -1617,7 +1622,7 @@ void initModelManager() {
     initEntitySystem();
 
     createEntity(ANIMATED_MODEL_INDEX_RED_THIN_MONSTER, 0, &(Vec3){33.0f, 85.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, &(Vec3){90.0f, 0.0f, 0.0f}, 0.1f); // 0.10f
-    createEntity(ANIMATED_MODEL_INDEX_RED_TENTACLE_MONSTER, 0, &(Vec3){43.0f, 85.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, &(Vec3){90.0f, 0.0f, 0.0f}, 0.02f);
+    // createEntity(ANIMATED_MODEL_INDEX_RED_TENTACLE_MONSTER, 0, &(Vec3){43.0f, 85.0f, 0.0f}, &(Vec3){0.0f, 0.0f, 0.0f}, &(Vec3){90.0f, 0.0f, 0.0f}, 0.02f);
 }
 
 void renderEntityBoundingBox(Entity *entity)
